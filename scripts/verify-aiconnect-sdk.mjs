@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { McpToolSource } from '@tensorpass/aiconnect/mcp';
-import { createAppServer } from '../server.mjs';
+import { createAppServer } from '../app.mjs';
 
 async function main() {
   const server = createAppServer({ port: 0, siteKey: 'tpk_ci_verification_placeholder' });

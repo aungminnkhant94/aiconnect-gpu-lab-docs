@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { createAppServer, renderPage, sanitizeSiteKey } from '../server.mjs';
+import { createAppServer, renderPage, sanitizeSiteKey } from '../app.mjs';
 import { SERVER_CARD_PATH, AI_CATALOG_PATH, TENSORPASS_SITE_PATH, SERVER_CARD_TYPE, AI_CATALOG_TYPE } from '../discovery.mjs';
 
 async function startServer(options = {}) {

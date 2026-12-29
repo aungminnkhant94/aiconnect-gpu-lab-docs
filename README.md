@@ -124,7 +124,8 @@ GitHub Actions CI (Node 22 & 24) also verifies live interoperability against `@t
 ```text
 .
 ├── index.html                 # Hub UI with <link rel="mcp">, <aiconnect-search>, and <aiconnect-chat>
-├── server.mjs                 # Stateless Streamable HTTP MCP server + HTML/site-key injection + /health
+├── app.mjs                    # Stateless Streamable HTTP MCP server + HTML/site-key injection + /health
+├── server.mjs                 # Unconditional HTTP entrypoint for local Node.js and StackBlitz WebContainers
 ├── tools.mjs                  # 4 read-only MCP tool schemas and deterministic handlers
 ├── cors.mjs                   # Same-origin + ALLOWED_ORIGIN CORS enforcement (403/405/204)
 ├── discovery.mjs              # SEP-2127 /mcp/server-card, /.well-known/ai-catalog.json, tensorpass-site.txt

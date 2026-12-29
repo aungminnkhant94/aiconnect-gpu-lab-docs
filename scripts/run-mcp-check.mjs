@@ -4,7 +4,7 @@
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { createAppServer } from '../server.mjs';
+import { createAppServer } from '../app.mjs';
 import { SERVER_CARD_PATH, AI_CATALOG_PATH, SERVER_CARD_TYPE, AI_CATALOG_TYPE } from '../discovery.mjs';
 
 const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
