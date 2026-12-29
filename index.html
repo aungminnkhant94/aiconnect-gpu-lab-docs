@@ -1,0 +1,293 @@
+<!doctype html>
+<!--
+  TensorPass AI Connect — Solutions Engineering Reference Integration
+  Shared Multi-GPU Linux Lab Documentation & Diagnostics Hub.
+
+  Demonstrates:
+  - One <script data-site-key="..."> shared cleanly across BOTH <aiconnect-search> and <aiconnect-chat>
+  - Read-only Streamable HTTP MCP server (/api/mcp) with 4 schema-bounded tools
+  - SEP-2127 discovery (<link rel="mcp" href="/mcp/server-card" /> + /.well-known/ai-catalog.json)
+  - Zero server-side LLM API keys: visitors answer using their own AI account via AI Wallet / OpenRouter / TensorPass
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Multi-GPU Lab Docs &amp; Diagnostics — Powered by AI Connect</title>
+    <link rel="mcp" href="/mcp/server-card" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js"__SITE_KEY_ATTR__
+      defer
+    ></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--aic-ground, #f8fafc);
+        color: var(--aic-ink, #0f172a);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+
+      header {
+        border-bottom: 1px solid var(--aic-border, #e2e8f0);
+        padding: 14px 20px;
+      }
+
+      .bar {
+        max-width: 980px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .brand {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .brand strong {
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+
+      .brand span {
+        font-size: 13px;
+        color: var(--aic-muted, #475569);
+      }
+
+      .search-wrap {
+        flex: 1 1 320px;
+        max-width: 440px;
+      }
+
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 28px 20px 64px;
+        display: grid;
+        gap: 20px;
+      }
+
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: clamp(26px, 3.6vw, 38px);
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--aic-muted, #475569);
+        font-size: 16px;
+        max-width: 72ch;
+      }
+
+      .notice {
+        padding: 12px 16px;
+        border: 1px solid var(--aic-border, #cbd5e1);
+        border-radius: 12px;
+        font-size: 14px;
+        color: var(--aic-muted, #475569);
+      }
+
+      .notice[hidden] {
+        display: none;
+      }
+
+      .notice code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      @media (max-width: 820px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      aiconnect-chat {
+        --aic-inline-height: 600px;
+      }
+
+      .side {
+        display: grid;
+        gap: 14px;
+      }
+
+      .card {
+        border: 1px solid var(--aic-border, #e2e8f0);
+        border-radius: 14px;
+        padding: 16px;
+      }
+
+      .card h2 {
+        margin: 0 0 10px;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+      }
+
+      .card ul {
+        margin: 0;
+        padding-left: 18px;
+        display: grid;
+        gap: 6px;
+        font-size: 13.5px;
+        color: var(--aic-muted, #475569);
+      }
+
+      .endpoints {
+        list-style: none;
+        padding: 0;
+      }
+
+      .endpoints li {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 10px;
+        font-size: 13px;
+        padding: 5px 0;
+        border-bottom: 1px solid var(--aic-border, #e2e8f0);
+      }
+
+      .endpoints li span {
+        white-space: nowrap;
+      }
+
+      .endpoints li:last-child {
+        border-bottom: none;
+      }
+
+      .endpoints a {
+        color: inherit;
+        text-decoration: underline;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+      }
+
+      .badge {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--aic-border, #cbd5e1);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <strong>GPU Lab Operations &amp; Diagnostics Hub</strong>
+          <span>Zero-API-key docs assistant · Powered by TensorPass AI Connect</span>
+        </div>
+        <div class="search-wrap">
+          <aiconnect-search
+            mcp="/api/mcp"
+            placeholder="Search GPU runbooks, OOM fixes…"
+            system="You are a concise GPU lab systems engineer. Always call the lab MCP tools before answering hardware, runbook, onboarding, or troubleshooting questions. Never invent server specs or commands."
+            tool-labels='{"list_gpu_nodes":"Checking cluster inventory","search_runbooks":"Searching lab runbooks","diagnose_gpu_symptom":"Running symptom triage","get_onboarding_checklist":"Loading onboarding checklist"}'
+          ></aiconnect-search>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Ask the lab's runbooks on your own AI account</h1>
+        <p>
+          Both the header search bar and the assistant below share one AI Connect client and call
+          four read-only MCP tools at <code>/api/mcp</code>. Visitors bring their own ChatGPT,
+          Claude, Gemini, OpenRouter, or TensorPass plan—this server holds zero provider API keys.
+        </p>
+      </section>
+
+      <div class="notice frame-notice" hidden>
+        <strong>Preview frame detected:</strong> AI Wallet runs on top-level tabs. Open this
+        preview in its own browser tab to connect AI Wallet, or sign in with OpenRouter directly
+        inside the chat.
+      </div>
+
+      <div class="notice key-notice"__NO_KEY_BANNER_ATTR__>
+        <strong>Local demo mode (no site key set):</strong> Set
+        <code>TENSORPASS_SITE_KEY=tpk_...</code> (created with
+        <code>npx @tensorpass/aiconnect site-key &lt;domain&gt;</code>) before starting the server
+        to enable 3 Free Answers/24h, Sign in with TensorPass, and Explore discovery.
+      </div>
+
+      <section class="grid">
+        <div>
+          <aiconnect-chat
+            variant="inline"
+            mcp="/api/mcp"
+            heading="GPU Lab Assistant"
+            credit
+            system="You are the systems engineer for a shared multi-GPU Linux research lab (NVIDIA A100 80GB and dual RTX A6000). Always call the MCP tools before answering questions about cluster inventory, Docker container rules, CUDA/OOM/idle-VRAM troubleshooting, or researcher onboarding. Answer concisely with exact commands from the tools."
+            suggestions='["Which GPU servers are available for 3D nnU-Net training?", "I hit CUDA out of memory — how do I diagnose it?", "What do I need before my first PyTorch run?"]'
+            tool-labels='{"list_gpu_nodes":"Checking cluster inventory","search_runbooks":"Searching lab runbooks","diagnose_gpu_symptom":"Running symptom triage","get_onboarding_checklist":"Loading onboarding checklist"}'
+          ></aiconnect-chat>
+        </div>
+
+        <aside class="side">
+          <div class="card">
+            <h2>Live MCP Tools <span class="badge">4 read-only</span></h2>
+            <ul>
+              <li><code>list_gpu_nodes</code> — A100 80GB &amp; dual RTX A6000 specs + Docker policy</li>
+              <li><code>search_runbooks</code> — containers, telemetry, storage, SSH tunnels, training</li>
+              <li><code>diagnose_gpu_symptom</code> — OOM, idle VRAM, CUDA mismatch, disk quota, ports</li>
+              <li><code>get_onboarding_checklist</code> — PyTorch, nnU-Net v2, inference benchmarks</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h2>Discovery &amp; Health Endpoints</h2>
+            <ul class="endpoints">
+              <li><span>Streamable HTTP MCP</span><a href="/api/mcp">/api/mcp</a></li>
+              <li><span>SEP-2127 Server Card</span><a href="/mcp/server-card">/mcp/server-card</a></li>
+              <li><span>AI Catalog</span><a href="/.well-known/ai-catalog.json">/.well-known/ai-catalog.json</a></li>
+              <li><span>Site Key Proof</span><a href="/.well-known/tensorpass-site.txt">/.well-known/tensorpass-site.txt</a></li>
+              <li><span>Health Check</span><a href="/health">/health</a></li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h2>SE Reference Highlights</h2>
+            <ul>
+              <li>Single <code>&lt;script data-site-key&gt;</code> cleanly configures both Web Components.</li>
+              <li>Stateless MCP server with strict JSON Schemas and <code>readOnlyHint: true</code>.</li>
+              <li>Explicit <code>ALLOWED_ORIGIN</code> CORS allowlist (403 for unlisted cross-origin calls).</li>
+              <li>Validated via <code>npx @tensorpass/aiconnect mcp-check</code> and automated tests.</li>
+            </ul>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <script>
+      if (window.top !== window) {
+        const notice = document.querySelector('.frame-notice');
+        if (notice) notice.hidden = false;
+      }
+    </script>
+  </body>
+</html>

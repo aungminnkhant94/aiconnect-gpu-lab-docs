@@ -1,0 +1,22 @@
+{
+  "name": "aiconnect-gpu-lab-docs",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Solutions Engineering reference integration for TensorPass AI Connect: shared multi-GPU Linux lab documentation and troubleshooting hub backed by a stateless Streamable HTTP MCP server.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "mcp:check": "node scripts/run-mcp-check.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@tensorpass/aiconnect": "^0.1.30"
+  }
+}
