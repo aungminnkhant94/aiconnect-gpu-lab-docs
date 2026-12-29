@@ -87,13 +87,13 @@ When `TENSORPASS_SITE_KEY` is set, the server automatically:
 
 ## Verification & Tests
 
-Run the unit + HTTP + SDK test suite (18 tests, including live `@tensorpass/aiconnect/mcp` `McpToolSource` integration):
+Run the unit + HTTP + Streamable HTTP MCP client test suite (18 tests):
 
 ```bash
 npm test
 ```
 
-Run the end-to-end SEP-2127 discovery and MCP tool design check via `@tensorpass/aiconnect/mcp`:
+Run the end-to-end SEP-2127 discovery and MCP tool design check:
 
 ```bash
 npm run mcp:check
@@ -102,19 +102,22 @@ npm run mcp:check
 Sample verified output from `npm run mcp:check`:
 
 ```text
-PASS  SEP-2127 discovery -> http://127.0.0.1:51894/api/mcp
-4 tools via @tensorpass/aiconnect/mcp: list_gpu_nodes, search_runbooks, diagnose_gpu_symptom, get_onboarding_checklist
+PASS  SEP-2127 discovery -> http://127.0.0.1:54503/api/mcp
+4 tools via Streamable HTTP MCP: list_gpu_nodes, search_runbooks, diagnose_gpu_symptom, get_onboarding_checklist
 
-PASS  list_gpu_nodes {}  650 bytes, 14 ms
-PASS  list_gpu_nodes {"gpuModel":"A100"}  325 bytes, 5 ms
-PASS  search_runbooks {"topic":"gpu-telemetry"}  700 bytes, 6 ms
-PASS  search_runbooks {"query":"nonexistent-keyword-xyz"}  25 bytes, 5 ms
-PASS  diagnose_gpu_symptom {"symptom":"oom"}  887 bytes, 5 ms
-PASS  diagnose_gpu_symptom {"symptom":"idle-vram"}  807 bytes, 6 ms
-PASS  get_onboarding_checklist {"workload":"medical-imaging-nnunet"}  691 bytes, 5 ms
+PASS  list_gpu_nodes {}  results, 650 bytes, 9 ms
+PASS  list_gpu_nodes {"gpuModel":"A100"}  results, 325 bytes, 5 ms
+PASS  search_runbooks {"topic":"gpu-telemetry"}  results, 700 bytes, 7 ms
+PASS  search_runbooks {"query":"nonexistent-keyword-xyz"}  results, 25 bytes, 5 ms
+PASS  diagnose_gpu_symptom {"symptom":"oom"}  results, 887 bytes, 4 ms
+PASS  diagnose_gpu_symptom {"symptom":"idle-vram"}  results, 807 bytes, 6 ms
+PASS  get_onboarding_checklist {"workload":"medical-imaging-nnunet"}  results, 691 bytes, 5 ms
+PASS  diagnose_gpu_symptom {"symptom":"invalid-symptom"}  error, 81 bytes, 5 ms
 
-0 design findings, 7/7 SDK tool calls passed
+0 design findings, 8/8 MCP tool calls passed
 ```
+
+GitHub Actions CI (Node 22 & 24) also verifies live interoperability against `@tensorpass/aiconnect/mcp` (`McpToolSource`) via `scripts/verify-aiconnect-sdk.mjs` without adding `pdfjs-dist` to the StackBlitz install footprint.
 
 ## Project Layout
 
@@ -125,7 +128,8 @@ PASS  get_onboarding_checklist {"workload":"medical-imaging-nnunet"}  691 bytes,
 ├── tools.mjs                  # 4 read-only MCP tool schemas and deterministic handlers
 ├── cors.mjs                   # Same-origin + ALLOWED_ORIGIN CORS enforcement (403/405/204)
 ├── discovery.mjs              # SEP-2127 /mcp/server-card, /.well-known/ai-catalog.json, tensorpass-site.txt
-├── scripts/run-mcp-check.mjs  # Automated verification using @tensorpass/aiconnect/mcp McpToolSource
+├── scripts/run-mcp-check.mjs         # Automated SEP-2127 + MCP tool design verifier
+├── scripts/verify-aiconnect-sdk.mjs  # CI-only live @tensorpass/aiconnect/mcp McpToolSource check
 ├── tests/                     # node:test suites for tools, CORS, discovery, HTTP, and McpToolSource
 ├── .github/workflows/ci.yml   # GitHub Actions CI across Node 22 & 24
 └── .stackblitzrc              # One-click StackBlitz WebContainers startup

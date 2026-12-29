@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// End-to-end verification of the GPU Lab MCP server using @tensorpass/aiconnect/mcp
-// (the exact Streamable HTTP client used by AI Connect) plus TensorPass's tool-design
-// and SEP-2127 discovery checks.
+// End-to-end verification of the GPU Lab MCP server using the official MCP
+// Streamable HTTP client plus TensorPass's tool-design and SEP-2127 discovery checks.
 
-import { McpToolSource } from '@tensorpass/aiconnect/mcp';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createAppServer } from '../server.mjs';
 import { SERVER_CARD_PATH, AI_CATALOG_PATH, SERVER_CARD_TYPE, AI_CATALOG_TYPE } from '../discovery.mjs';
 
@@ -45,13 +45,14 @@ function reviewTool(tool) {
 }
 
 const CALL_SCENARIOS = [
-  { tool: 'list_gpu_nodes', args: {}, expect: 'results' },
-  { tool: 'list_gpu_nodes', args: { gpuModel: 'A100' }, expect: 'results' },
-  { tool: 'search_runbooks', args: { topic: 'gpu-telemetry' }, expect: 'results' },
-  { tool: 'search_runbooks', args: { query: 'nonexistent-keyword-xyz' }, expect: 'results' },
-  { tool: 'diagnose_gpu_symptom', args: { symptom: 'oom' }, expect: 'results' },
-  { tool: 'diagnose_gpu_symptom', args: { symptom: 'idle-vram' }, expect: 'results' },
-  { tool: 'get_onboarding_checklist', args: { workload: 'medical-imaging-nnunet' }, expect: 'results' },
+  { tool: 'list_gpu_nodes', args: {}, expectError: false },
+  { tool: 'list_gpu_nodes', args: { gpuModel: 'A100' }, expectError: false },
+  { tool: 'search_runbooks', args: { topic: 'gpu-telemetry' }, expectError: false },
+  { tool: 'search_runbooks', args: { query: 'nonexistent-keyword-xyz' }, expectError: false },
+  { tool: 'diagnose_gpu_symptom', args: { symptom: 'oom' }, expectError: false },
+  { tool: 'diagnose_gpu_symptom', args: { symptom: 'idle-vram' }, expectError: false },
+  { tool: 'get_onboarding_checklist', args: { workload: 'medical-imaging-nnunet' }, expectError: false },
+  { tool: 'diagnose_gpu_symptom', args: { symptom: 'invalid-symptom' }, expectError: true },
 ];
 
 async function verifyDiscovery(baseUrl) {
@@ -83,17 +84,19 @@ async function main() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
+  let client;
 
   try {
     const mcpUrl = await verifyDiscovery(baseUrl);
-    const source = new McpToolSource(mcpUrl, 'gpu-lab-docs-verifier');
-    const tools = await source.listTools();
+    client = new Client({ name: 'gpu-lab-docs-verifier', version: '0.1.0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl)));
+    const { tools } = await client.listTools();
 
     if (!tools.length) {
       throw new Error('No tools listed by /api/mcp');
     }
 
-    console.log(`${tools.length} tools via @tensorpass/aiconnect/mcp: ${tools.map((t) => t.name).join(', ')}\n`);
+    console.log(`${tools.length} tools via Streamable HTTP MCP: ${tools.map((t) => t.name).join(', ')}\n`);
 
     const findings = tools.flatMap(reviewTool);
     for (const finding of findings) {
@@ -103,22 +106,24 @@ async function main() {
     let passedCalls = 0;
     for (const scenario of CALL_SCENARIOS) {
       const started = Date.now();
-      const result = await source.callTool(scenario.tool, scenario.args);
-      const text = typeof result === 'string' ? result : JSON.stringify(result);
+      const result = await client.callTool({ name: scenario.tool, arguments: scenario.args });
+      const text = result.content.map((part) => (part.type === 'text' ? part.text : JSON.stringify(part))).join('\n');
       const longMatches = text.match(LONG_INT) ?? [];
-      const ok = text.length > 0 && text.length <= MAX_RESULT_BYTES && longMatches.length === 0;
+      const isError = Boolean(result.isError);
+      const ok = isError === scenario.expectError && text.length > 0 && text.length <= MAX_RESULT_BYTES && longMatches.length === 0;
       if (ok) passedCalls += 1;
       const preview = text.replace(/\s+/g, ' ').slice(0, 140);
       console.log(
-        `${ok ? 'PASS' : 'FAIL'}  ${scenario.tool} ${JSON.stringify(scenario.args)}  ${text.length} bytes, ${Date.now() - started} ms\n      ${preview}`,
+        `${ok ? 'PASS' : 'FAIL'}  ${scenario.tool} ${JSON.stringify(scenario.args)}  ${isError ? 'error' : 'results'}, ${text.length} bytes, ${Date.now() - started} ms\n      ${preview}`,
       );
     }
 
-    console.log(`\n${findings.length} design findings, ${passedCalls}/${CALL_SCENARIOS.length} SDK tool calls passed`);
+    console.log(`\n${findings.length} design findings, ${passedCalls}/${CALL_SCENARIOS.length} MCP tool calls passed`);
     if (findings.length > 0 || passedCalls !== CALL_SCENARIOS.length) {
       process.exitCode = 1;
     }
   } finally {
+    if (client) await client.close();
     await new Promise((resolve) => server.close(resolve));
   }
 }

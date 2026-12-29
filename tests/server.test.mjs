@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { McpToolSource } from '@tensorpass/aiconnect/mcp';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createAppServer, renderPage, sanitizeSiteKey } from '../server.mjs';
 import { SERVER_CARD_PATH, AI_CATALOG_PATH, TENSORPASS_SITE_PATH, SERVER_CARD_TYPE, AI_CATALOG_TYPE } from '../discovery.mjs';
 
@@ -153,19 +154,23 @@ test('Streamable HTTP /api/mcp handles initialize, tools/list, tools/call, valid
   assert.equal(forbidden.status, 403);
 });
 
-test('@tensorpass/aiconnect/mcp McpToolSource lists and invokes all four read-only tools', async (t) => {
+test('MCP StreamableHTTPClientTransport lists and invokes all four read-only tools', async (t) => {
   const srv = await startServer();
-  t.after(() => srv.close());
+  const client = new Client({ name: 'gpu-lab-docs-test', version: '0.1.0' });
+  t.after(async () => {
+    await client.close();
+    await srv.close();
+  });
 
-  const source = new McpToolSource(`${srv.url}/api/mcp`, 'gpu-lab-docs-test');
-  const tools = await source.listTools();
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${srv.url}/api/mcp`)));
+  const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((tool) => tool.name),
     ['list_gpu_nodes', 'search_runbooks', 'diagnose_gpu_symptom', 'get_onboarding_checklist'],
   );
 
-  const raw = await source.callTool('get_onboarding_checklist', { workload: 'pytorch-training' });
-  const parsed = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
+  const res = await client.callTool({ name: 'get_onboarding_checklist', arguments: { workload: 'pytorch-training' } });
+  const parsed = JSON.parse(res.content[0].text);
   assert.equal(parsed.workload, 'pytorch-training');
   assert.ok(parsed.firstRunChecks.length > 0);
 });

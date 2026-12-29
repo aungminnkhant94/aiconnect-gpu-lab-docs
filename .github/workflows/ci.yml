@@ -20,3 +20,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run mcp:check
+      - name: Verify live interoperability with @tensorpass/aiconnect/mcp
+        run: |
+          npm install --no-save @tensorpass/aiconnect@0.1.30
+          node scripts/verify-aiconnect-sdk.mjs
